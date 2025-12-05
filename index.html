@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Crimson OS (Web Demo)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <style>
+    :root {
+      --bg1: #0d0f14;
+      --bg2: #141821;
+      --bg3: #1c2130;
+      --taskbar: rgba(20, 24, 33, 0.9);
+      --panel: #202636;
+      --panel-2: #2a3245;
+      --accent: #c91d1d;
+      --accent-2: #ff4a3d;
+      --text: #e6e9ef;
+      --muted: #a8b0c2;
+      --ok: #2ecc71;
+      --warn: #f39c12;
+      --err: #e74c3c;
+      --shadow: rgba(0,0,0,0.35);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --radius-lg: 16px;
+      --blur: saturate(120%) blur(8px);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%; margin: 0; background: radial-gradient(1200px 700px at 20% 10%, #1a2030, #0d0f14);
+      color: var(--text); font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      overflow: hidden;
+    }
+
+    /* Subtle abstract waves */
+    .bg-wave {
+      position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+    }
+    .bg-wave svg {
+      position: absolute; filter: blur(40px) opacity(0.5);
+    }
+    .bg-wave svg:nth-child(1) { top: -80px; left: -120px; width: 800px; }
+    .bg-wave svg:nth-child(2) { bottom: -120px; right: -180px; width: 900px; }
+    .bg-wave svg:nth-child(3) { top: 30%; left: 60%; width: 700px; filter: blur(48px) opacity(0.35); }
+
+    /* Desktop */
+    #desktop {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+    }
+
+    /* Taskbar */
+    #taskbar {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 52px;
+      backdrop-filter: var(--blur); background: var(--taskbar);
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      padding: 0 12px; box-shadow: 0 -8px 24px var(--shadow);
+    }
+    .tb-left, .tb-center, .tb-right { display: flex; align-items: center; gap: 10px; }
+    .tb-center { justify-content: center; }
+    .tb-right { justify-content: flex-end; }
+    .tb-btn {
+      display: grid; place-items: center; width: 36px; height: 36px;
+      background: transparent; border: none; color: var(--text);
+      border-radius: 10px; cursor: pointer; transition: background .15s ease, transform .06s;
+    }
+    .tb-btn:hover { background: rgba(255,255,255,0.08); }
+    .tb-btn:active { transform: translateY(1px); }
+    .tb-sep { width: 1px; height: 22px; background: rgba(255,255,255,0.08); }
+
+    .tray {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,0.06);
+    }
+    .tray .icon { opacity: 0.85; }
+    .clock { margin-left: 8px; color: var(--muted); font-size: 12px; }
+
+    /* Start menu */
+    #start-menu {
+      position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+      width: 520px; max-width: 92vw;
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border-radius: var(--radius-lg);
+      box-shadow: 0 26px 64px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.04);
+      padding: 18px; display: none;
+    }
+    .sm-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;
+    }
+    .logo-wrap { display: flex; align-items: center; gap: 10px; }
+    .logo-wrap .flame { width: 26px; height: 26px; }
+    .logo-wrap .title { font-weight: 600; letter-spacing: 0.2px; }
+    .sm-search {
+      display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 8px 10px; flex: 1; margin-left: 12px;
+    }
+    .sm-search input {
+      flex: 1; background: transparent; border: none; outline: none; color: var(--text);
+      font-size: 14px;
+    }
+    .sm-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px;
+    }
+    .app-tile {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 12px; cursor: pointer; transition: transform .06s, background .15s;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .app-tile:hover { background: rgba(255,255,255,0.1); }
+    .app-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 16px; }
+    .app-name { font-size: 14px; }
+
+    .sm-footer {
+      display: flex; align-items: center; justify-content: space-between; margin-top: 14px;
+    }
+    .sm-footer .left { display: flex; gap: 8px; }
+    .sm-footer .right { display: flex; gap: 8px; }
+    .ghost-btn {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text); border-radius: 10px; height: 32px; padding: 0 10px; cursor: pointer;
+    }
+
+    /* Window system */
+    .window {
+      position: absolute; background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border-radius: var(--radius); box-shadow: 0 18px 46px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.04);
+      width: 560px; max-width: 92vw; min-width: 360px; min-height: 260px; overflow: hidden;
+    }
+    .titlebar {
+      height: 40px; display: flex; align-items: center; gap: 8px;
+      padding: 0 10px; background: rgba(255,255,255,0.06); cursor: move;
+    }
+    .titlebar .win-icon { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; font-size: 14px; }
+    .titlebar .win-title { flex: 1; font-size: 14px; color: var(--muted); }
+    .titlebar .win-actions { display: flex; gap: 6px; }
+    .win-btn {
+      width: 28px; height: 28px; border-radius: 8px; border: none; cursor: pointer; background: rgba(255,255,255,0.08); color: var(--text);
+    }
+    .win-btn:hover { background: rgba(255,255,255,0.16); }
+    .content { padding: 12px; }
+
+    /* App-specific */
+    .files-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    }
+    .file-tile {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; cursor: pointer;
+    }
+    .file-tile .name { font-size: 13px; color: var(--muted); }
+    .terminal {
+      background: #0a0d12; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);
+      padding: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      min-height: 180px;
+    }
+    .term-line { display: flex; align-items: center; gap: 8px; }
+    .term-prompt { color: var(--accent-2); }
+    .term-output { white-space: pre-wrap; color: #cdd6f4; }
+    .settings-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .setting {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; padding: 12px;
+    }
+    .setting label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .toggle { accent-color: var(--accent); }
+    .editor {
+      display: grid; grid-template-rows: auto 1fr; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; overflow: hidden;
+    }
+    .editor-toolbar { display: flex; gap: 8px; padding: 8px; background: rgba(255,255,255,0.08); }
+    .editor-toolbar button { border: none; border-radius: 8px; padding: 6px 10px; background: rgba(255,255,255,0.1); color: var(--text); cursor: pointer; }
+    .editor-text { width: 100%; height: 220px; background: transparent; color: var(--text); border: none; outline: none; padding: 10px; font-family: inherit; }
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .calc-btn { padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.06); color: var(--text); cursor: pointer; }
+    .calc-display { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px; margin-bottom: 8px; text-align: right; min-height: 36px; }
+
+    /* Notifications */
+    .toast {
+      position: absolute; right: 12px; bottom: 64px; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12); padding: 10px 12px; border-radius: 10px; display: none;
+    }
+
+    /* Utility */
+    .hide { display: none !important; }
+    .accent { color: var(--accent-2); }
+    .small { font-size: 12px; color: var(--muted); }
+    .link { color: #7aa2f7; text-decoration: none; }
+    .link:hover { text-decoration: underline; }
+    .kbd { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 2px 6px; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <!-- Abstract waves -->
+  <div class="bg-wave">
+    <svg viewBox="0 0 800 600"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2e3a57"/><stop offset="100%" stop-color="#182037"/></linearGradient></defs><path d="M0,300 C200,200 300,450 500,350 C650,280 720,420 800,360 L800,600 L0,600 Z" fill="url(#g1)"/></svg>
+    <svg viewBox="0 0 900 700"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2b334a"/><stop offset="100%" stop-color="#171c2d"/></linearGradient></defs><path d="M0,400 C200,560 380,420 520,520 C700,650 760,520 900,620 L900,700 L0,700 Z" fill="url(#g2)"/></svg>
+    <svg viewBox="0 0 700 600"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#25324a"/><stop offset="100%" stop-color="#151a2a"/></linearGradient></defs><path d="M0,260 C180,200 240,340 380,300 C520,260 620,420 700,360 L700,600 L0,600 Z" fill="url(#g3)"/></svg>
+  </div>
+
+  <div id="desktop"></div>
+
+  <!-- Start menu -->
+  <div id="start-menu" aria-label="Crimson OS start menu">
+    <div class="sm-header">
+      <div class="logo-wrap">
+        <svg class="flame" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="flameGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ff6b4a"/>
+              <stop offset="100%" stop-color="#c91d1d"/>
+            </linearGradient>
+          </defs>
+          <path d="M32 6c6 10-5 13-2 21 2 6 10 7 10 15 0 6-4 12-12 12s-12-6-12-12c0-10 10-15 8-24-1-5-6-8-10-10 3 8-6 11-6 22 0 12 10 22 20 22 10 0 20-10 20-22 0-8-6-15-16-14z" fill="url(#flameGrad)"/>
+        </svg>
+        <div class="title">Crimson OS</div>
+      </div>
+
+      <div class="sm-search">
+        <span class="small">Search</span>
+        <input id="smSearchInput" type="text" placeholder="Apps, files, settings..." />
+      </div>
+    </div>
+
+    <div class="sm-grid" id="smGrid">
+      <!-- App tiles inserted by JS -->
+    </div>
+
+    <div class="sm-footer">
+      <div class="left">
+        <button class="ghost-btn" id="btnHome">Home</button>
+        <button class="ghost-btn" id="btnMenu">Menu</button>
+      </div>
+      <div class="right">
+        <button class="ghost-btn" id="btnPower">Power</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Taskbar -->
+  <div id="taskbar">
+    <div class="tb-left">
+      <button class="tb-btn" id="btnStart" title="Open start">
+        <!-- Crimson flame mini -->
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M12 2c2 3-2 4-1 6 1 2 5 2 5 6 0 3-2 6-6 6s-6-3-6-6c0-5 5-7 4-11-1-2-3-4-5-5 1 4-3 5-3 10 0 6 5 11 10 11s10-5 10-11c0-4-3-8-8-7z" fill="var(--accent-2)"/>
+        </svg>
+      </button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" id="btnFiles" title="Files">📁</button>
+      <button class="tb-btn" id="btnTerminal" title="Terminal">⌨️</button>
+      <button class="tb-btn" id="btnEditor" title="Text Editor">📝</button>
+      <button class="tb-btn" id="btnSoftware" title="Software Center">🧩</button>
+      <button class="tb-btn" id="btnCalculator" title="Calculator">🧮</button>
+    </div>
+
+    <div class="tb-center">
+      <!-- open window indicators populated via JS -->
+      <div id="windowIndicators" class="tray"></div>
+    </div>
+
+    <div class="tb-right">
+      <div class="tray">
+        <span class="icon">📶</span>
+        <span class="icon">🔊</span>
+        <span class="icon">🔋</span>
+        <span class="clock" id="clock"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // Minimal window manager for the demo
+    const apps = [
+      { id: 'firefox', name: 'Firefox', icon: '🦊', open: () => window.open('https://www.mozilla.org/firefox/', '_blank') },
+      { id: 'files', name: 'Files', icon: '📁', component: filesComponent },
+      { id: 'terminal', name: 'Terminal', icon: '⌨️', component: terminalComponent },
+      { id: 'settings', name: 'Settings', icon: '⚙️', component: settingsComponent },
+      { id: 'editor', name: 'Text Editor', icon: '📝', component: editorComponent },
+      { id: 'software', name: 'Software', icon: '🧩', component: softwareComponent },
+      { id: 'calculator', name: 'Calculator', icon: '🧮', component: calculatorComponent }
+    ];
+
+    const desktop = document.getElementById('desktop');
+    const startMenu = document.getElementById('start-menu');
+    const smGrid = document.getElementById('smGrid');
+    const clockEl = document.getElementById('clock');
+    const toast = document.getElementById('toast');
+    const indicators = document.getElementById('windowIndicators');
+
+    // Build start menu tiles
+    function buildStartMenu() {
+      smGrid.innerHTML = '';
+      apps.forEach(app => {
+        const tile = document.createElement('div');
+        tile.className = 'app-tile';
+        tile.dataset.appId = app.id;
+        tile.innerHTML = `
+          <div class="app-icon">${app.icon}</div>
+          <div class="app-name">${app.name}</div>
+        `;
+        tile.addEventListener('click', () => openApp(app.id));
+        smGrid.appendChild(tile);
+      });
+    }
+
+    // Start menu toggling
+    const btnStart = document.getElementById('btnStart');
+    btnStart.addEventListener('click', () => {
+      startMenu.style.display = (startMenu.style.display === 'block') ? 'none' : 'block';
+      document.getElementById('smSearchInput').value = '';
+      filterStartMenu('');
+    });
+    document.getElementById('btnHome').onclick = () => toastMsg('Home is your desktop. Double-click files to open.');
+    document.getElementById('btnMenu').onclick = () => toastMsg('Use the Start menu to find and launch apps.');
+    document.getElementById('btnPower').onclick = () => {
+      toastMsg('Power: Shutdown simulated. Closing all windows.');
+      closeAllWindows();
+      startMenu.style.display = 'none';
+    };
+
+    // Search filter
+    const smSearchInput = document.getElementById('smSearchInput');
+    smSearchInput.addEventListener('input', e => filterStartMenu(e.target.value));
+    function filterStartMenu(q) {
+      q = q.toLowerCase();
+      [...smGrid.children].forEach(tile => {
+        const name = tile.querySelector('.app-name').textContent.toLowerCase();
+        tile.style.opacity = name.includes(q) ? 1 : 0.3;
+        tile.style.pointerEvents = name.includes(q) ? 'auto' : 'none';
+      });
+    }
+
+    // Clock
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mon = now.toLocaleString('en-US', { month: 'short' });
+      clockEl.textContent = `${hh}:${mm} • ${mon} ${dd}`;
+    }
+    setInterval(updateClock, 1000); updateClock();
+
+    // Toasts
+    let toastTimer;
+    function toastMsg(msg) {
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.style.display = 'none', 2500);
+    }
+
+    // Taskbar quick-launch
+    document.getElementById('btnFiles').onclick = () => openApp('files');
+    document.getElementById('btnTerminal').onclick = () => openApp('terminal');
+    document.getElementById('btnEditor').onclick = () => openApp('editor');
+    document.getElementById('btnSoftware').onclick = () => openApp('software');
+    document.getElementById('btnCalculator').onclick = () => openApp('calculator');
+
+    // Window state
+    const windows = new Map(); // id -> {el, z, minimized}
+
+    function openApp(id) {
+      // Firefox opens external tab
+      if (id === 'firefox') { apps.find(a => a.id === id).open(); return; }
+
+      let win = windows.get(id);
+      if (!win) {
+        win = createWindow(id);
+        windows.set(id, win);
+        indicatorsRender();
+      }
+      win.el.classList.remove('hide');
+      win.minimized = false;
+      bringToFront(win.el);
+      startMenu.style.display = 'none';
+    }
+
+    function createWindow(id) {
+      const app = apps.find(a => a.id === id);
+      const win = document.createElement('div');
+      win.className = 'window';
+      win.style.top = `${60 + windows.size * 24}px`;
+      win.style.left = `${60 + windows.size * 24}px`;
+
+      win.innerHTML = `
+        <div class="titlebar">
+          <div class="win-icon">${app.icon}</div>
+          <div class="win-title">${app.name}</div>
+          <div class="win-actions">
+            <button class="win-btn" data-act="min" title="Minimize">—</button>
+            <button class="win-btn" data-act="max" title="Maximize">▢</button>
+            <button class="win-btn" data-act="close" title="Close">✕</button>
+          </div>
+        </div>
+        <div class="content" id="content-${id}"></div>
+      `;
+      desktop.appendChild(win);
+
+      // Dragging
+      dragWindow(win);
+
+      // Actions
+      const actions = win.querySelectorAll('.win-btn');
+      actions.forEach(btn => {
+        const act = btn.dataset.act;
+        btn.addEventListener('click', () => {
+          if (act === 'close') { closeWindow(id); }
+          if (act === 'min') { minimizeWindow(id); }
+          if (act === 'max') { maximizeWindow(id); }
+        });
+      });
+
+      // Render component
+      app.component(win.querySelector(`#content-${id}`), id);
+
+      return { el: win, z: 1, minimized: false };
+    }
+
+    function closeWindow(id) {
+      const win = windows.get(id);
+      if (!win) return;
+      win.el.remove();
+      windows.delete(id);
+      indicatorsRender();
+    }
+
+    function closeAllWindows() {
+      [...windows.keys()].forEach(id => closeWindow(id));
+    }
+
+    function minimizeWindow(id) {
+      const win = windows.get(id); if (!win) return;
+      win.minimized = true;
+      win.el.classList.add('hide');
+      indicatorsRender();
+    }
+
+    function maximizeWindow(id) {
+      const winEl = windows.get(id)?.el; if (!winEl) return;
+      const isMax = winEl.dataset.max === '1';
+      if (isMax) {
+        winEl.style.top = '60px';
+        winEl.style.left = '60px';
+        winEl.style.width = '560px';
+        winEl.style.height = 'auto';
+        winEl.dataset.max = '0';
+      } else {
+        winEl.style.top = '16px';
+        winEl.style.left = '16px';
+        winEl.style.width = 'calc(100vw - 64px)';
+        winEl.style.height = 'calc(100vh - 96px)';
+        winEl.dataset.max = '1';
+      }
+      bringToFront(winEl);
+    }
+
+    function bringToFront(el) {
+      let maxZ = 10;
+      windows.forEach(w => maxZ = Math.max(maxZ, parseInt(w.el.style.zIndex || '10', 10)));
+      el.style.zIndex = maxZ + 1;
+    }
+
+    function indicatorsRender() {
+      indicators.innerHTML = '';
+      windows.forEach((w, id) => {
+        const app = apps.find(a => a.id === id);
+        const btn = document.createElement('button');
+        btn.className = 'ghost-btn';
+        btn.textContent = app.name;
+        btn.title = w.minimized ? 'Restore' : 'Minimize';
+        btn.onclick = () => {
+          if (w.minimized) { openApp(id); } else { minimizeWindow(id); }
+        };
+        indicators.appendChild(btn);
+      });
+      if (windows.size === 0) {
+        const span = document.createElement('span');
+        span.className = 'small';
+        span.textContent = 'No windows open';
+        indicators.appendChild(span);
+      }
+    }
+
+    function dragWindow(winEl) {
+      const bar = winEl.querySelector('.titlebar');
+      let dragging = false, offX = 0, offY = 0;
+
+      bar.addEventListener('mousedown', (e) => {
+        dragging = true;
+        const rect = winEl.getBoundingClientRect();
+        offX = e.clientX - rect.left;
+        offY = e.clientY - rect.top;
+        bringToFront(winEl);
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        winEl.style.left = `${e.clientX - offX}px`;
+        winEl.style.top = `${e.clientY - offY}px`;
+      });
+
+      document.addEventListener('mouseup', () => dragging = false);
+      // Touch support
+      bar.addEventListener('touchstart', (e) => {
+        dragging = true;
+        const rect = winEl.getBoundingClientRect();
+        const t = e.touches[0];
+        offX = t.clientX - rect.left;
+        offY = t.clientY - rect.top;
+        bringToFront(winEl);
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!dragging) return;
+        const t = e.touches[0];
+        winEl.style.left = `${t.clientX - offX}px`;
+        winEl.style.top = `${t.clientY - offY}px`;
+      }, { passive: true });
+
+      document.addEventListener('touchend', () => dragging = false);
+    }
+
+    // Components
+    function filesComponent(root, id) {
+      root.innerHTML = `
+        <div class="small">Home • ${new Date().toLocaleDateString()}</div>
+        <div class="files-grid" id="fg-${id}">
+          ${['Readme.md','Projects','Screenshots','Music','Videos','Downloads','Configs','Notes']
+            .map(name => `
+              <div class="file-tile" data-name="${name}">
+                <div>${name.match(/[A-Za-z]+/)[0] === 'Projects' ? '📦' :
+                         name.match(/[A-Za-z]+/)[0] === 'Downloads' ? '⬇️' :
+                         name.match(/[A-Za-z]+/)[0] === 'Readme' ? '📄' :
+                         '📁'}</div>
+                <div class="name">${name}</div>
+              </div>
+            `).join('')}
+        </div>
+      `;
+      root.querySelectorAll('.file-tile').forEach(tile => {
+        tile.addEventListener('dblclick', () => {
+          const n = tile.dataset.name;
+          if (n === 'Readme.md') {
+            openApp('editor');
+            setTimeout(() => initReadme(), 80);
+          } else {
+            toastMsg(`Open "${n}"`);
+          }
+        });
+      });
+
+      function initReadme() {
+        const editor = document.getElementById('content-editor');
+        if (!editor) return;
+        const txt = editor.querySelector('.editor-text');
+        txt.value = `# Crimson OS (Web Demo)
+- Flame logo, dark crimson theme
+- Start menu, taskbar, windowing
+- Sample apps: Files, Terminal, Settings, Editor, Software, Calculator
+
+Double-click items in Files to interact. Enjoy.`;
+      }
+    }
+
+    function terminalComponent(root, id) {
+      root.innerHTML = `
+        <div class="terminal" id="term-${id}">
+          <div class="term-output" aria-live="polite">Crimson Shell v0.1
+Type "help" for commands.</div>
+          <div class="term-line">
+            <span class="term-prompt">crimson@web:~$</span>
+            <input type="text" id="ti-${id}" class="editor-text" style="height:auto; padding:4px 6px;" placeholder="Enter command..." />
+          </div>
+        </div>
+      `;
+      const input = root.querySelector(`#ti-${id}`);
+      const out = root.querySelector('.term-output');
+
+      const cmds = {
+        help: 'Commands: help, echo <text>, date, about, apps, clear',
+        date: () => new Date().toString(),
+        about: 'Crimson OS web demo — UI/UX prototype running in the browser.',
+        apps: () => apps.map(a => `- ${a.name}`).join('\n'),
+        echo: (args) => args.join(' '),
+        clear: () => { out.textContent = ''; return null; },
+      };
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        const line = input.value.trim();
+        input.value = '';
+        if (!line) return;
+
+        const [cmd, ...args] = line.split(/\s+/);
+        if (cmds[cmd]) {
+          const res = typeof cmds[cmd] === 'function' ? cmds[cmd](args) : cmds[cmd];
+          if (res !== null) out.textContent += `\n${res}`;
+        } else {
+          out.textContent += `\n${cmd}: command not found`;
+        }
+        out.scrollTop = out.scrollHeight;
+      });
+    }
+
+    function settingsComponent(root, id) {
+      root.innerHTML = `
+        <div class="settings-grid">
+          <div class="setting"><label>
+            <span>Dark mode</span>
+            <input type="checkbox" class="toggle" id="set-dark-${id}" checked>
+          </label></div>
+          <div class="setting"><label>
+            <span>Accent intensity</span>
+            <input type="range" min="0" max="100" value="70" id="set-accent-${id}">
+          </label></div>
+          <div class="setting"><label>
+            <span>Show desktop tips</span>
+            <input type="checkbox" class="toggle" id="set-tips-${id}">
+          </label></div>
+          <div class="setting"><label>
+            <span>Animations</span>
+            <input type="checkbox" class="toggle" id="set-anim-${id}" checked>
+          </label></div>
+        </div>
+        <div class="small" style="margin-top:8px;">Settings are local to this demo session.</div>
+      `;
+      root.querySelector(`#set-tips-${id}`).addEventListener('change', (e) => {
+        if (e.target.checked) toastMsg('Tips enabled'); else toastMsg('Tips disabled');
+      });
+      root.querySelector(`#set-accent-${id}`).addEventListener('input', (e) => {
+        const pct = e.target.value;
+        document.documentElement.style.setProperty('--accent-2', `hsl(6, 100%, ${Math.max(35, pct/2)}%)`);
+      });
+    }
+
+    function editorComponent(root, id) {
+      root.innerHTML = `
+        <div class="editor">
+          <div class="editor-toolbar">
+            <button id="btn-save-${id}">Save</button>
+            <button id="btn-load-${id}">Load sample</button>
+            <button id="btn-clear-${id}">Clear</button>
+          </div>
+          <textarea class="editor-text" id="et-${id}" placeholder="Type your notes here..."></textarea>
+        </div>
+      `;
+      const ta = root.querySelector(`#et-${id}`);
+      const key = 'crimson-editor';
+      root.querySelector(`#btn-save-${id}`).onclick = () => {
+        localStorage.setItem(key, ta.value);
+        toastMsg('Saved to localStorage');
+      };
+      root.querySelector(`#btn-load-${id}`).onclick = () => {
+        ta.value = `Welcome to Crimson OS Editor.
+
+- This is a browser-based demo.
+- Use Save to store content in localStorage.
+- Try launching other apps from the Start menu.
+`;
+      };
+      root.querySelector(`#btn-clear-${id}`).onclick = () => { ta.value = ''; };
+    }
+
+    function softwareComponent(root, id) {
+      const catalog = [
+        { name: 'Crimson Paint', desc: 'Simple drawing app', installed: false },
+        { name: 'Crimson Mail', desc: 'Lightweight mail client', installed: true },
+        { name: 'Crimson Player', desc: 'Media player', installed: false },
+      ];
+      root.innerHTML = `
+        <div class="small">Browse and install demo apps</div>
+        <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;" id="sw-${id}">
+          ${catalog.map((c, i) => `
+            <div class="setting">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                  <div><strong>${c.name}</strong></div>
+                  <div class="small">${c.desc}</div>
+                </div>
+                <button class="ghost-btn" data-i="${i}">${c.installed ? 'Uninstall' : 'Install'}</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      root.querySelectorAll(`#sw-${id} .ghost-btn`).forEach(btn => {
+        btn.onclick = () => {
+          const i = +btn.dataset.i;
+          const state = btn.textContent === 'Install';
+          btn.textContent = state ? 'Uninstall' : 'Install';
+          toastMsg(`${state ? 'Installed' : 'Uninstalled'} ${catalog[i].name}`);
+        };
+      });
+    }
+
+    function calculatorComponent(root, id) {
+      root.innerHTML = `
+        <div class="calc-display" id="cd-${id}">0</div>
+        <div class="calc-grid" id="cg-${id}">
+          ${['7','8','9','/','4','5','6','*','1','2','3','-','0','.','=','+'].map(k => `
+            <button class="calc-btn" data-k="${k}">${k}</button>
+          `).join('')}
+        </div>
+      `;
+      const disp = root.querySelector(`#cd-${id}`);
+      let buf = '0';
+      root.querySelectorAll(`#cg-${id} .calc-btn`).forEach(b => {
+        b.onclick = () => {
+          const k = b.dataset.k;
+          if (k === '=') {
+            try { buf = String(eval(buf.replace(/[^0-9+\-*/.()]/g, ''))); }
+            catch { buf = 'Error'; }
+          } else {
+            buf = (buf === '0' && !isNaN(k)) ? k : buf + k;
+          }
+          disp.textContent = buf;
+        };
+      });
+    }
+
+    // Initialize
+    buildStartMenu();
+
+    // Close start menu when clicking elsewhere
+    document.addEventListener('click', (e) => {
+      const inStart = startMenu.contains(e.target) || e.target === btnStart;
+      if (!inStart) startMenu.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
